@@ -30,6 +30,10 @@ learn how every layer works.
 - **Lyra C** ([@_lyraaaa_](https://x.com/_lyraaaa_), [`neuron-explorer`](https://github.com/lyramakesmusic/neuron-explorer)): inspiration for the 3D Layer Sheets perspective view and the neuron panel key.
 - **CleanJepa** ([`HappyFox001/CleanJepa`](https://github.com/HappyFox001/CleanJepa)): spectral effective-rank and representation collapse diagnostics for pruning and recovering models on small GPUs.
 
+### Built by
+
+Directed by **Charlie** ([@woolleymusic](https://github.com/woolleymusic)) with the agent crew: **Claudius** (Claude, extraction pipeline, keep-mask parity, and core scaffolding), **Castor** (Gemini, WebGL2 5-view studio overhaul, shaders, 24-tower Layer Field, and cinema flight engine), and **Codius** (Codex, camera continuity, depth occlusion, and encode review).
+
 ---
 
 ## What you can explore
