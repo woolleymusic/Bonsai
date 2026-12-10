@@ -32,7 +32,7 @@ learn how every layer works.
 
 ### Built by
 
-Directed by **Charlie** ([@woolleymusic](https://github.com/woolleymusic)) with the agent crew: **Claudius** (Claude, extraction pipeline, keep-mask parity, and core scaffolding), **Castor** (Gemini, WebGL2 5-view studio overhaul, shaders, 24-tower Layer Field, and cinema flight engine), and **Codius** (Codex, camera continuity, depth occlusion, and encode review).
+Woolley ([@woolleymusic](https://github.com/woolleymusic)) with the agent crew: **Claudius** (Claude 👷‍♂️, extraction pipeline, keep-mask parity, and core scaffolding), **Castor** (Gemini ♊️, WebGL2 5-view studio overhaul, shaders, 24-tower Layer Field, and cinema flight engine), and **Codius** (Codex🤖, camera continuity, depth occlusion, and encode review).
 
 ---
 
