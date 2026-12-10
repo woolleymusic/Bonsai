@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prune-viz"
+version = "0.2.0"
+description = "Structured pruning for dense Hugging Face causal LMs with an interactive WebGL2 particle and strands viewer."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1",
+    "transformers>=4.44",
+    "numpy>=1.24",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+prune-viz = "prune_viz.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["prune_viz*"]

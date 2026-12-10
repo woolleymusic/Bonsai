@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BONSAI // Neural Anatomy &amp; Pruning Studio</title>
+<style>
+  :root {
+    /* DCC Pro-Tool / Neo-Swiss Obsidian Palette — chromeless, desaturated UI so 3D viewport owns 100% of vivid color */
+    --bg: #050608;
+    --surface: rgba(11, 13, 17, .86);
+    --surface-solid: #0d1015;
+    --elev: rgba(20, 24, 32, .88);
+    --elev-hover: rgba(255, 255, 255, .07);
+    --active-fill: rgba(255, 255, 255, .065);
+    --ink: #dde2eb;
+    --ink-soft: #9aa3b2;
+    --dim: #5f6878;
+    --line: rgba(255, 255, 255, .09);
+    --line-hi: rgba(255, 255, 255, .20);
+    --tick: rgba(255, 255, 255, .28);
+    /* Tactile hardware accents — used ONLY on tiny LEDs, playhead needles, and live metric indicators */
+    --led-amber: #dfa446;
+    --led-ice: #7ec8e3;
+    --led-mint: #6bd49c;
+    --led-red: #d95b6a;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 11px/1.45 var(--mono); overflow: hidden;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; }
+
+  /* ---------- Top Precision Header Bar ---------- */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 14;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 0 12px;
+    background: rgba(9, 11, 15, .92);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    transition: transform .18s ease, opacity .18s ease;
+  }
+  body.zen #topbar { transform: translateY(-42px); opacity: 0; pointer-events: none; }
+
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-mark { width: 6px; height: 6px; border-radius: 1px; background: var(--led-amber); flex-shrink: 0; }
+  .brand-name { font-weight: 700; letter-spacing: .14em; font-size: 10.5px; color: var(--ink); white-space: nowrap; }
+  .brand-sep { width: 1px; height: 14px; background: var(--line-hi); flex-shrink: 0; }
+  .brand-pill {
+    font-size: 10px; color: var(--ink-soft);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px;
+  }
+  .brand-pill b { color: var(--ink); font-weight: 600; }
+
+  /* Desaturated Smoked-Glass Segmented View Switcher */
+  #viewtabs {
+    display: flex; align-items: center; gap: 1px;
+    background: rgba(255, 255, 255, .025); border: 1px solid var(--line); border-radius: 4px; padding: 2px;
+  }
+  #viewtabs button {
+    position: relative; background: none; border: 1px solid transparent; color: var(--dim);
+    font: 600 10px/1 var(--mono); letter-spacing: .09em; padding: 6px 10px; border-radius: 3px;
+    cursor: pointer; display: flex; align-items: center; gap: 6px; transition: color .12s, background .12s;
+    white-space: nowrap;
+  }
+  #viewtabs button .led {
+    width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .14); flex-shrink: 0;
+  }
+  #viewtabs button:hover { color: var(--ink-soft); background: rgba(255, 255, 255, .03); }
+  #viewtabs button.on {
+    color: var(--ink); background: var(--active-fill); border-color: var(--line-hi);
+  }
+  #viewtabs button.on .led { background: var(--led-amber); box-shadow: 0 0 6px rgba(223, 164, 70, .65); }
+
+  .top-right { display: flex; align-items: center; gap: 6px; }
+  .color-wrap {
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(255, 255, 255, .025); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px;
+  }
+  .color-wrap span { font-size: 9px; letter-spacing: .10em; text-transform: uppercase; color: var(--dim); }
+  .color-wrap select {
+    width: auto; border: 0; background: transparent; color: var(--ink); font-size: 10px;
+    padding: 2px 2px; outline: none; cursor: pointer;
+  }
+  .top-btn {
+    background: rgba(255, 255, 255, .025); border: 1px solid var(--line); border-radius: 4px;
+    color: var(--ink-soft); font: 600 9.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+    padding: 6px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    transition: border-color .12s, color .12s, background .12s; white-space: nowrap;
+  }
+  .top-btn:hover { color: var(--ink); border-color: var(--line-hi); background: var(--elev-hover); }
+  .top-btn.on { color: var(--ink); background: var(--active-fill); border-color: var(--line-hi); }
+  .top-btn .led { width: 4px; height: 4px; border-radius: 50%; background: var(--dim); }
+  .top-btn.on .led { background: var(--led-ice); }
+
+  /* ---------- Zen Corner Restore Pills (visible when panels are hidden or Zen Mode active) ---------- */
+  #zen-pills {
+    position: fixed; top: 10px; left: 10px; z-index: 16;
+    display: flex; align-items: center; gap: 5px; pointer-events: auto;
+  }
+  body:not(.zen) #zen-pills .only-zen { display: none; }
+  #zen-pills button {
+    background: rgba(11, 13, 17, .82); border: 1px solid var(--line-hi); border-radius: 3px;
+    color: var(--ink-soft); font: 600 9.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+    padding: 5px 8px; cursor: pointer; backdrop-filter: blur(8px);
+  }
+  #zen-pills button:hover { color: var(--ink); border-color: rgba(255, 255, 255, .36); }
+  #zen-pills button.hide { display: none; }
+  body:not(.zen) #zen-pills { top: 48px; }
+
+  /* ---------- Precision Swiss Panel Frame (corner registration ticks, zero drop shadows) ---------- */
+  .panel {
+    position: fixed; background: var(--surface); border: 1px solid var(--line); border-radius: 3px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    background-image:
+      linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick)),
+      linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick)),
+      linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick)),
+      linear-gradient(var(--tick), var(--tick)), linear-gradient(var(--tick), var(--tick));
+    background-repeat: no-repeat;
+    background-size: 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px;
+    background-position: -1px -1px, -1px -1px, calc(100% + 1px) -1px, calc(100% + 1px) -1px, -1px calc(100% + 1px), -1px calc(100% + 1px), calc(100% + 1px) calc(100% + 1px), calc(100% + 1px) calc(100% + 1px);
+  }
+  .panel.closed { display: none !important; }
+  .p-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding-bottom: 6px; margin-bottom: 7px; border-bottom: 1px solid var(--line);
+  }
+  .p-head h2 {
+    margin: 0; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--ink-soft); font-weight: 600;
+  }
+  .xbtn {
+    background: none; border: 1px solid transparent; color: var(--dim); font: 600 11px/1 var(--mono);
+    width: 18px; height: 18px; border-radius: 2px; cursor: pointer; display: inline-flex;
+    align-items: center; justify-content: center; padding: 0; flex-shrink: 0;
+  }
+  .xbtn:hover { color: var(--ink); border-color: var(--line-hi); background: rgba(255, 255, 255, .05); }
+
+  /* ---------- HUD Readout & Dismissible Guide ---------- */
+  #hud {
+    position: fixed; top: 47px; left: 12px; white-space: pre; font-size: 10px;
+    font-weight: 500; color: var(--ink-soft); text-shadow: 0 1px 4px #000;
+    pointer-events: none; z-index: 6; letter-spacing: .02em;
+    max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
+  }
+  body.zen #hud { top: 11px; left: 136px; opacity: .7; }
+  #hud b { color: var(--ink); font-weight: 600; }
+  #title { position: fixed; top: 63px; left: 12px; font-size: 9.5px; color: var(--dim); pointer-events: none; z-index: 6; }
+  body.zen #title { display: none; }
+
+  #view-guide {
+    position: fixed; top: 46px; right: 12px; z-index: 8;
+    max-width: min(510px, calc(100vw - 470px));
+    padding: 5px 8px 5px 10px;
+    font: 10.5px/1.35 var(--sans); color: var(--ink-soft);
+    display: flex; align-items: center; gap: 8px;
+  }
+  #view-guide b { color: var(--ink); font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+  #view-guide.off, body.zen #view-guide { display: none; }
+
+  /* ---------- Floating Mode Toolbars (View 1 Dissect & View 3 Strands) ---------- */
+  .modebar {
+    position: fixed; top: 88px; left: 50%; transform: translateX(-50%); z-index: 9;
+    display: flex; align-items: center; gap: 8px; padding: 5px 9px;
+    transition: transform .28s cubic-bezier(.22,1,.36,1), opacity .24s ease;
+  }
+  body.zen .modebar { top: 12px; transform: translate(-50%, -48px); opacity: 0; pointer-events: none; }
+  body.zen .modebar.peek { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+  .modebar.hide { display: none !important; }
+  .mb-lbl { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  .mb-sep { width: 1px; height: 15px; background: var(--line-hi); flex-shrink: 0; }
+  .d-seg { display: flex; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  .d-seg button {
+    background: none; border: 0; color: var(--dim); font: 600 9.5px/1 var(--mono);
+    letter-spacing: .06em; padding: 5px 8px; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .d-seg button + button { border-left: 1px solid var(--line); }
+  .d-seg button:hover { color: var(--ink-soft); background: rgba(255, 255, 255, .03); }
+  .d-seg button.on { background: var(--active-fill); color: var(--ink); }
+  .d-seg button.on::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--led-amber); }
+
+  .d-sl-wrap { display: flex; align-items: center; gap: 6px; min-width: 130px; }
+  .d-sl-wrap b { color: var(--ink); font-size: 10px; min-width: 30px; text-align: right; }
+
+  .run-btn {
+    background: rgba(255, 255, 255, .04); border: 1px solid var(--line-hi);
+    color: var(--ink); border-radius: 3px; font: 600 9.5px/1 var(--mono);
+    letter-spacing: .06em; padding: 5px 9px; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .run-btn:hover { background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .34); }
+  .run-btn.running { border-color: var(--led-amber); color: var(--led-amber); background: rgba(223, 164, 70, .09); }
+  .run-btn:active { transform: scale(.98); }
+
+  /* Split-chamber hairline labels (View 1 Split mode) */
+  #split-labels { position: fixed; inset: 0; pointer-events: none; z-index: 4; display: none; }
+  #split-labels.on { display: block; }
+  .split-tag {
+    position: absolute; top: 136px; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase;
+    padding: 4px 9px; border-radius: 2px; background: rgba(9, 11, 15, .82); border: 1px solid var(--line);
+  }
+  #split-left { left: 26%; transform: translateX(-50%); color: var(--dim); }
+  #split-right { left: 74%; transform: translateX(-50%); color: var(--ink); border-color: var(--line-hi); }
+  #split-divider {
+    position: absolute; top: 126px; bottom: 118px; left: 50%; width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(255, 255, 255, .18) 18%, rgba(255, 255, 255, .18) 82%, transparent);
+  }
+
+  /* ---------- Left Controls Drawer with Individual Collapsible Sub-Menus ---------- */
+  #controls {
+    top: 84px; left: 12px; width: 228px; padding: 9px 11px;
+    max-height: calc(100vh - 96px); overflow-y: auto; z-index: 10;
+  }
+  body.zen #controls { display: none !important; }
+  #controls::-webkit-scrollbar { width: 3px; }
+  #controls::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .14); }
+
+  details.sec { border-bottom: 1px solid var(--line); padding: 6px 0; }
+  details.sec:first-of-type { padding-top: 0; }
+  details.sec:last-of-type { border-bottom: 0; padding-bottom: 2px; }
+  details.sec summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim);
+    font-weight: 600; padding: 2px 0; user-select: none;
+  }
+  details.sec summary::-webkit-details-marker { display: none; }
+  details.sec summary:hover { color: var(--ink-soft); }
+  details.sec summary::after { content: "▸"; font-size: 9px; color: var(--dim); transition: transform .12s; }
+  details.sec[open] summary::after { transform: rotate(90deg); color: var(--ink-soft); }
+  details.sec .sec-body { padding-top: 6px; }
+
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  .seg button {
+    flex: 1; background: none; border: 0; color: var(--dim); font: 600 10px/1.2 var(--mono);
+    padding: 5px 2px; cursor: pointer; position: relative;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button:hover { color: var(--ink-soft); background: rgba(255, 255, 255, .025); }
+  .seg button.on { background: var(--active-fill); color: var(--ink); box-shadow: inset 0 -1.5px 0 var(--led-amber); }
+  .seg button:disabled { opacity: .26; cursor: default; }
+
+  label.chk { display: flex; align-items: center; gap: 7px; margin: 4px 0; cursor: pointer; color: var(--ink-soft); font-size: 10.5px; }
+  label.chk:hover { color: var(--ink); }
+  label.chk input { accent-color: var(--led-amber); margin: 0; }
+  label.sl { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 6px; color: var(--dim); margin: 5px 0; font-size: 10px; }
+  /* Hardware-inspired tactile fader */
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; height: 2px;
+    background: rgba(255, 255, 255, .16); border-radius: 1px; width: 100%; margin: 0;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 8px; height: 12px; border-radius: 1.5px;
+    background: #cdd4e0; border: 1px solid #050608; cursor: pointer;
+  }
+  input[type=range]:hover::-webkit-slider-thumb { background: #fff; }
+  select {
+    background: #10131a; color: var(--ink); border: 1px solid var(--line); border-radius: 3px;
+    font: 10px var(--mono); padding: 3px 5px; width: 100%; outline: none;
+  }
+  select:hover { border-color: var(--line-hi); }
+
+  button.act {
+    width: 100%; background: rgba(255, 255, 255, .035); color: var(--ink-soft);
+    border: 1px solid var(--line); border-radius: 3px; font: 600 10px var(--mono);
+    letter-spacing: .05em; padding: 6px 8px; cursor: pointer; margin-top: 5px;
+  }
+  button.act:hover { color: var(--ink); background: rgba(255, 255, 255, .07); border-color: var(--line-hi); }
+  button.act.main { border-color: rgba(223, 164, 70, .42); color: var(--led-amber); background: rgba(223, 164, 70, .06); }
+  button.act.main:hover { background: rgba(223, 164, 70, .14); }
+  button.act:active { transform: scale(.99); }
+
+  /* ---------- Tactile Vernier-Caliper / DAW Bottom Scrubber Dock ---------- */
+  #scrub {
+    left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 10;
+    width: min(760px, calc(100vw - 490px)); padding: 8px 14px 10px;
+  }
+  body.zen #scrub { display: none !important; }
+  body.in-jepa #scrub { width: min(630px, calc(100vw - 640px)); left: calc(50% - 76px); }
+  body.in-anatomy #scrub { width: min(920px, calc(100vw - 36px)); padding: 6px 14px 8px; }
+  body.in-anatomy #strip-wrap, body.in-anatomy #stripnote, body.in-anatomy #ends { display: none; }
+  body.in-anatomy #view-guide, body.in-anatomy #hud, body.in-anatomy #title { display: none !important; }
+
+  #stats { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 5px; }
+  .stat-group { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  #stats .big { font-size: 14px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; }
+  #stats .big small { font-size: 9px; color: var(--dim); font-weight: 500; margin-left: 5px; text-transform: uppercase; letter-spacing: .09em; }
+  #stats .cut { color: var(--led-amber); }
+  #stats .vram-stat { color: var(--led-ice); font-size: 12.5px; }
+  #stripnote { color: var(--dim); font-size: 9.5px; margin-bottom: 4px; display: flex; justify-content: space-between; letter-spacing: .04em; }
+
+  /* Calibrated per-layer survival strip + hairline playhead needle */
+  #strip-wrap { position: relative; margin-bottom: 4px; }
+  #strip { display: flex; gap: 2px; height: 20px; align-items: flex-end; }
+  #strip i { flex: 1; min-width: 2px; background: rgba(154, 163, 178, .48); border-radius: 1px 1px 0 0; transition: height .1s; }
+  #strip i.floor { background: var(--led-amber); }
+  #playhead {
+    position: absolute; top: -2px; bottom: -26px; width: 1px; left: 0%;
+    background: var(--led-amber); pointer-events: none; z-index: 3;
+  }
+
+  /* Vernier-Caliper Track with fine vertical tick ruler + live floating handle badge */
+  .vernier-wrap { position: relative; padding: 8px 0 4px; }
+  .vernier-ticks {
+    position: absolute; left: 0; right: 0; top: 3px; height: 14px; pointer-events: none;
+    background-image:
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, .28) 0 1px, transparent 1px 10%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, .10) 0 1px, transparent 1px 2%);
+    background-size: 100% 10px, 100% 5px;
+    background-position: 0 2px, 0 5px;
+    background-repeat: no-repeat;
+  }
+  #tau { position: relative; z-index: 2; height: 2px; background: rgba(255, 255, 255, .20); }
+  #tau::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 10px; height: 18px; border-radius: 1.5px;
+    background: var(--led-amber); border: 1px solid #050608; cursor: ew-resize;
+  }
+  #handle-badge {
+    position: absolute; top: -18px; left: 0%; transform: translateX(-50%);
+    background: #141821; border: 1px solid var(--led-amber); border-radius: 2px;
+    color: var(--led-amber); font-size: 9px; font-weight: 600; padding: 1px 5px;
+    pointer-events: none; white-space: nowrap; z-index: 4;
+  }
+  #ends { display: flex; justify-content: space-between; color: var(--dim); margin-top: 3px; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
+
+  /* ---------- Right Inspector & Strands Key (Smart Non-Overlapping Stack) ---------- */
+  #inspect { top: 84px; right: 12px; width: 264px; padding: 9px 11px; display: none; z-index: 11; max-height: 46vh; overflow-y: auto; }
+  body.zen #inspect { top: 44px; }
+  #inspect table { width: 100%; border-collapse: collapse; }
+  #inspect td { padding: 1.5px 0; vertical-align: top; font-size: 10.5px; }
+  #inspect td:first-child { color: var(--dim); width: 82px; }
+  #inspect .id { font-size: 12.5px; font-weight: 700; margin-bottom: 5px; color: var(--ink); letter-spacing: .03em; }
+  #inspect .nb { color: var(--dim); margin-top: 7px; font-size: 9px; text-transform: uppercase; letter-spacing: .12em; }
+  #inspect a { color: var(--led-ice); cursor: pointer; text-decoration: none; }
+  #inspect a:hover { text-decoration: underline; }
+
+  #skey { right: 12px; bottom: 14px; width: 264px; padding: 9px 11px; display: none; font-size: 10px; line-height: 1.35; z-index: 9; max-height: 42vh; overflow-y: auto; }
+  body.zen #skey { display: none !important; }
+  #skey p { margin: 0 0 6px; color: var(--dim); }
+  #skey div.k { display: grid; grid-template-columns: 36px 1fr; gap: 7px; align-items: center; margin: 4px 0; }
+  #skey div.k span { color: var(--dim); }
+  #skey svg { width: 36px; height: 18px; display: block; }
+  #skey hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+  #skey-now { color: var(--led-amber); margin-top: 5px; }
+
+  #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--dim); padding: 24px; pointer-events: none; z-index: 20; font-size: 12px; }
+  #legend, #cmplegend, #color-legend { margin-top: 6px; color: var(--dim); font-size: 10px; display: none; line-height: 1.6; }
+  #legend span, #cmplegend span, #color-legend span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 4px 0 8px; vertical-align: middle; }
+  .note { margin-top: 5px; font-size: 9.5px; line-height: 1.35; color: var(--led-amber); opacity: .9; }
+
+  body.in-anatomy #controls, body.in-anatomy #dissect-bar, body.in-anatomy #strands-bar, body.in-anatomy #edge, body.in-anatomy #skey, body.in-anatomy #st-ribbon { display: none !important; }
+  body.in-jepa #dissect-bar, body.in-jepa #strands-bar, body.in-jepa #skey, body.in-jepa #st-ribbon { display: none !important; }
+
+  /* Right-edge hairline scrubber (Zen mode) */
+  #edge { position: fixed; right: 0; top: 15vh; height: 70vh; width: 24px; cursor: ns-resize; opacity: .24; transition: opacity .2s; display: none; touch-action: none; z-index: 8; }
+  body.zen #edge { display: block; }
+  #edge:hover, #edge.on { opacity: .95; }
+  #edge::before { content: ""; position: absolute; right: 9px; top: 0; bottom: 0; width: 1px; background: var(--ink-soft); }
+  #edge i { position: absolute; right: 5px; width: 9px; height: 2px; background: var(--led-amber); }
+  #edge span { position: absolute; right: 20px; transform: translateY(-50%); color: var(--led-amber); font-weight: 600; opacity: 0; transition: opacity .2s; white-space: nowrap; text-shadow: 0 0 6px #000; }
+  #edge:hover span, #edge.on span { opacity: 1; }
+
+  #hint {
+    position: fixed; left: 50%; bottom: 130px; transform: translateX(-50%);
+    color: var(--ink-soft); font-size: 10px; opacity: 0; transition: opacity .45s;
+    pointer-events: none; z-index: 15; background: rgba(9, 11, 15, .92);
+    border: 1px solid var(--line-hi); border-radius: 3px; padding: 4px 10px; white-space: nowrap;
+  }
+  body.zen #hint { left: 12px; bottom: 10px; transform: none; background: none; border: 0; padding: 0; }
+
+  /* ---------- 3D Viewport Spatial Callouts (Dh2QTIbiQpHhwvtS hi-fi vector annotations inside the 3D scene) ---------- */
+  .lay {
+    position: fixed; color: var(--ink-soft); font-size: 9px; font-weight: 600;
+    transform: translate(-50%, -125%); pointer-events: none; text-shadow: 0 0 5px #000;
+    letter-spacing: .04em; z-index: 4;
+  }
+  .call {
+    position: fixed; color: #4dff9e; font: 500 11px/1.1 var(--mono);
+    letter-spacing: .05em; transform: translate(24px, -50%);
+    pointer-events: none; white-space: nowrap; padding: 3px 8px;
+    background: rgba(0, 0, 0, .74); z-index: 5;
+    text-shadow: 0 0 8px rgba(77, 255, 158, .30);
+    background-image:
+      linear-gradient(#536c9e, #536c9e), linear-gradient(#536c9e, #536c9e),
+      linear-gradient(#536c9e, #536c9e), linear-gradient(#536c9e, #536c9e),
+      linear-gradient(#536c9e, #536c9e), linear-gradient(#536c9e, #536c9e),
+      linear-gradient(#536c9e, #536c9e), linear-gradient(#536c9e, #536c9e);
+    background-repeat: no-repeat;
+    background-size: 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px, 5px 1px, 1px 5px;
+    background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  }
+  .call::before { content: ""; position: absolute; left: -22px; top: 50%; width: 22px; height: 1px; background: rgba(96, 134, 210, .72); }
+  .call::after { content: ""; position: absolute; left: -25px; top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: #4dff9e; }
+  .slay {
+    position: fixed; display: flex; align-items: center; gap: 5px; color: var(--dim);
+    font-size: 9px; line-height: 1; transform: translate(-100%, -50%); padding-right: 10px;
+    pointer-events: none; text-shadow: 0 0 4px #000; white-space: nowrap; z-index: 4;
+  }
+  .slay b { color: var(--ink-soft); font-weight: 600; min-width: 22px; text-align: right; }
+  .slay i { width: 30px; height: 3px; border: 1px solid rgba(255, 255, 255, .20); display: block; background: rgba(0, 0, 0, .65); }
+  .slay u { display: block; height: 100%; background: #9db6d8; }
+
+  #st-ribbon {
+    position: fixed; left: 252px; top: 104px; bottom: 132px; z-index: 5;
+    display: none; align-items: flex-start; gap: 8px; pointer-events: none;
+  }
+  body.zen #st-ribbon, body.controls-closed #st-ribbon { left: 16px; }
+  #st-ribbon.on { display: flex; }
+  #st-bar-col { width: 5px; height: min(260px, 40vh); display: flex; flex-direction: column-reverse; gap: 2px; padding: 2px 0; }
+  #st-bar-col i { flex: 1; display: block; border-radius: 1px; }
+  #st-vert-title {
+    writing-mode: vertical-rl; text-orientation: mixed;
+    font: 600 15px/1 var(--mono); letter-spacing: .14em; color: #baff24; opacity: .88;
+  }
+
+  /* ---------- View 4: CleanJepa Latent & Small-Card Workbench ---------- */
+  #jepa-panel {
+    position: fixed; top: 92px; right: 12px; bottom: 14px; width: 354px;
+    padding: 10px 12px; overflow-y: auto; z-index: 10; display: none;
+  }
+  body.zen #jepa-panel { display: none !important; }
+  #jepa-panel.on { display: block; }
+  #jepa-panel::-webkit-scrollbar { width: 3px; }
+  #jepa-panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .15); }
+  .jp-sub { font: 10.5px/1.4 var(--sans); color: var(--dim); margin: 0 0 9px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 9px; }
+  .kpi {
+    background: rgba(255, 255, 255, .025); border: 1px solid var(--line); border-radius: 3px;
+    padding: 6px 8px;
+  }
+  .kpi .k-lbl { font-size: 8.5px; letter-spacing: .11em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; align-items: center; }
+  .kpi .k-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--led-ice); }
+  .kpi.good .k-dot { background: var(--led-mint); }
+  .kpi.warn .k-dot { background: var(--led-amber); }
+  .kpi.bad .k-dot { background: var(--led-red); }
+  .kpi .k-val { font-size: 15px; font-weight: 600; color: var(--ink); margin-top: 2px; }
+  .kpi .k-sub { font-size: 9px; color: var(--dim); margin-top: 1px; }
+  .sec-title { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); margin: 9px 0 5px; display: flex; justify-content: space-between; align-items: center; }
+  #jp-spectrum { display: flex; align-items: flex-end; gap: 2px; height: 44px; padding: 4px; background: rgba(0, 0, 0, .55); border: 1px solid var(--line); border-radius: 3px; margin-bottom: 9px; }
+  #jp-spectrum i { flex: 1; background: rgba(126, 200, 227, .72); border-radius: 1px 1px 0 0; min-height: 2px; }
+  .jp-cfg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 7px; }
+  .jp-cfg label { display: flex; flex-direction: column; gap: 3px; font-size: 8.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  .card-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 9px; }
+  .gpu-row { background: rgba(255, 255, 255, .02); border: 1px solid var(--line); border-radius: 3px; padding: 6px 8px; }
+  .gpu-top { display: flex; justify-content: space-between; align-items: center; font-size: 10px; margin-bottom: 4px; }
+  .gpu-badge { font-size: 8.5px; font-weight: 600; letter-spacing: .08em; padding: 1.5px 5px; border-radius: 2px; text-transform: uppercase; border: 1px solid var(--line); color: var(--ink-soft); }
+  .gpu-badge.fit { border-color: rgba(107, 212, 156, .45); color: var(--led-mint); }
+  .gpu-badge.tight { border-color: rgba(223, 164, 70, .45); color: var(--led-amber); }
+  .gpu-badge.no { border-color: rgba(217, 91, 106, .45); color: var(--led-red); }
+  .gpu-bar { height: 4px; background: rgba(255, 255, 255, .06); border-radius: 1px; overflow: hidden; }
+  .gpu-fill { height: 100%; transition: width .2s; }
+  .jp-cmd {
+    background: rgba(0, 0, 0, .65); border: 1px solid var(--line); border-radius: 3px;
+    padding: 6px 8px; font-size: 9px; color: var(--ink-soft); white-space: pre-wrap;
+    word-break: break-all; line-height: 1.45; margin-bottom: 6px;
+  }
+  .jp-actions { display: flex; gap: 6px; }
+  .jp-actions button { flex: 1; }
+  #jp-file { display: none; }
+
+  /* ---------- View 5: Data x Model Anatomy Workbench ---------- */
+  #anatomy-stage {
+    position: fixed; top: 40px; left: 0; right: 0; bottom: 64px; z-index: 7;
+    display: none; overflow-y: auto; padding: 14px 18px 18px;
+    background: rgba(6, 8, 12, .92);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  body.zen #anatomy-stage, body.scrub-closed #anatomy-stage { bottom: 0; }
+  body.zen #anatomy-stage { top: 0; padding-top: 42px; }
+  #anatomy-stage.on { display: block; }
+  .an-wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+  .an-grid-top { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
+  .an-grid-bot { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; }
+  .an-card { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 10px 13px; }
+  .an-card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; }
+  .an-card-hdr h3 { margin: 0; font-size: 9.5px; letter-spacing: .13em; text-transform: uppercase; color: var(--ink); font-weight: 600; }
+  .an-card-hdr span { font-size: 9.5px; color: var(--dim); }
+  .an-explain { font: 11px/1.4 var(--sans); color: var(--ink-soft); margin: 0 0 8px; }
+  .an-pill-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+  .an-pill { background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-radius: 2px; padding: 3px 7px; font-size: 9.5px; color: var(--ink-soft); }
+  .an-pill b { color: var(--ink); }
+  .param-stack { height: 12px; border-radius: 2px; overflow: hidden; display: flex; background: rgba(255, 255, 255, .05); margin: 6px 0; border: 1px solid var(--line); }
+  .param-stack div { height: 100%; transition: width .2s; }
+  .an-svg-box { width: 100%; overflow-x: auto; }
+  #an-flow-svg { width: 100%; height: 220px; display: block; }
+  #an-scatter-svg { width: 100%; height: 204px; display: block; }
+  .an-layer-detail { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 7px; }
+  .an-hist { display: flex; align-items: flex-end; gap: 3px; height: 50px; padding: 4px; background: rgba(0, 0, 0, .55); border: 1px solid var(--line); border-radius: 2px; margin: 6px 0 8px; }
+  .an-hist i { flex: 1; background: rgba(126, 200, 227, .75); border-radius: 1px 1px 0 0; min-height: 2px; }
+  .an-hist i.cutbin { background: rgba(217, 91, 106, .52); }
+  .an-jump-row { display: flex; gap: 6px; margin-top: 7px; }
+  .an-jump-row button { flex: 1; }
+  @media (max-width: 1040px) {
+    .an-grid-top, .an-grid-bot { grid-template-columns: 1fr; }
+    #jepa-panel { width: 310px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- Top Studio Navigation Bar -->
+<header id="topbar">
+  <div class="brand">
+    <span class="brand-mark"></span>
+    <span class="brand-name">BONSAI</span>
+    <span class="brand-sep"></span>
+    <span class="brand-pill" id="brand-pill">loading model…</span>
+  </div>
+  <nav id="viewtabs" aria-label="Views">
+    <button data-v="0" class="on"><i class="led"></i>DISSECT</button>
+    <button data-v="1"><i class="led"></i>SHEETS</button>
+    <button data-v="2"><i class="led"></i>STRANDS</button>
+    <button data-v="3"><i class="led"></i>JEPA LAB</button>
+    <button data-v="4"><i class="led"></i>ANATOMY</button>
+  </nav>
+  <div class="top-right">
+    <div class="color-wrap" title="Color data points by real model telemetry">
+      <span>Color</span>
+      <select id="colormode">
+        <option value="usage">Usage / Activity</option>
+        <option value="role">Module Role</option>
+        <option value="layer">Layer Depth</option>
+        <option value="circuit">Co-Activation</option>
+        <option value="prune">Prune Status</option>
+      </select>
+    </div>
+    <button class="top-btn on" id="guide-btn" title="Toggle view guide"><i class="led"></i>Guide</button>
+    <button class="top-btn" id="credits-btn" title="Community credits & inspirations">Credits</button>
+    <button class="top-btn on" id="mode-dot" title="Toggle Zen Mode (Tab or H)"><i class="led"></i>Zen (Tab)</button>
+  </div>
+</header>
+
+<!-- Community Credits Card (dismissible) -->
+<div id="credits-card" class="panel closed" style="top:52px;right:12px;width:330px;padding:10px 12px;z-index:18">
+  <div class="p-head">
+    <h2>Community Credits &amp; Inspiration</h2>
+    <button class="xbtn" id="close-credits" title="Close">×</button>
+  </div>
+  <p style="font:10.5px/1.45 var(--sans);color:var(--ink-soft);margin:0 0 8px">Built by expanding on open community art, interpretability tools, and PyTorch research so anyone can visually explore how neural networks work and prune them.</p>
+  <div style="display:flex;flex-direction:column;gap:6px;font-size:10px">
+    <div style="padding:6px 8px;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.02)">
+      <div style="color:var(--ink);font-weight:600">Kat Zhang · <a href="https://x.com/thepoetengineer" target="_blank" rel="noreferrer" style="color:var(--led-amber);text-decoration:none">@thepoetengineer</a></div>
+      <div style="color:var(--dim);margin-top:2px"><em>The Culture</em> (<a href="https://culturebykat.xyz" target="_blank" rel="noreferrer" style="color:var(--led-ice);text-decoration:none">culturebykat.xyz</a>) — visual inspiration for Strands &amp; the 24-tower Layer Field.</div>
+    </div>
+    <div style="padding:6px 8px;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.02)">
+      <div style="color:var(--ink);font-weight:600">Lyra C · <a href="https://x.com/_lyraaaa_" target="_blank" rel="noreferrer" style="color:var(--led-amber);text-decoration:none">@_lyraaaa_</a></div>
+      <div style="color:var(--dim);margin-top:2px"><em>neuron-explorer</em> (<a href="https://github.com/lyramakesmusic/neuron-explorer" target="_blank" rel="noreferrer" style="color:var(--led-ice);text-decoration:none">lyramakesmusic/neuron-explorer</a>) — inspiration for 3D Layer Sheets &amp; panel inspection.</div>
+    </div>
+    <div style="padding:6px 8px;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.02)">
+      <div style="color:var(--ink);font-weight:600">CleanJepa · <a href="https://github.com/HappyFox001/CleanJepa" target="_blank" rel="noreferrer" style="color:var(--led-ice);text-decoration:none">HappyFox001/CleanJepa</a></div>
+      <div style="color:var(--dim);margin-top:2px">Spectral effective-rank &amp; representation collapse diagnostics for small-card pruning.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Minimal Corner Restore Pills (for Zen Mode or closed sub-panels) -->
+<div id="zen-pills">
+  <button class="only-zen" id="zen-exit" title="Exit Zen Mode (Tab / H)">+ UI (Tab)</button>
+  <button class="hide" id="reopen-controls">+ Controls</button>
+  <button class="hide" id="reopen-scrub">+ Scrubber</button>
+  <button class="hide" id="reopen-modebar">+ Mode Bar</button>
+  <button class="hide" id="reopen-jepa">+ JEPA Panel</button>
+</div>
+
+<div id="hud"></div>
+<div id="title"></div>
+
+<div id="view-guide" class="panel">
+  <b id="guide-tag">DISSECT</b>
+  <span id="guide-txt">Loading model anatomy…</span>
+  <button class="xbtn" id="close-guide" title="Dismiss guide">×</button>
+</div>
+
+<!-- View 1: Jarvis Functional Dissection Toolbar -->
+<div id="dissect-bar" class="panel modebar">
+  <span class="mb-lbl">Dissect</span>
+  <div class="d-seg" id="dissect-mode">
+    <button data-m="peel" class="on" title="Peel unused weights into a dim outer shell">Peel Unused</button>
+    <button data-m="split" title="Split unused ballast left vs active circuit right">Split Chamber</button>
+    <button data-m="fan" title="Fan layers apart in 3D depth">Layer Fan</button>
+  </div>
+  <div class="d-sl-wrap">
+    <input type="range" id="dissect-sl" min="0" max="1" step="0.01" value="0" title="Pull unused mass away (X toggles)">
+    <b id="dissect-val">0%</b>
+  </div>
+  <span class="mb-sep"></span>
+  <button class="run-btn" id="pulse-btn" title="Sweep loaded test activations L0 → final">▶ Test Sweep</button>
+  <button class="xbtn" id="close-dissect-bar" title="Hide toolbar">×</button>
+</div>
+
+<!-- View 3: Strands 4-Mode Architecture & Interactive Test Runner Bar -->
+<div id="strands-bar" class="panel modebar hide">
+  <span class="mb-lbl">Architecture</span>
+  <div class="d-seg" id="strands-tier">
+    <button data-t="primary" class="on" title="Primary tower: 3 hubs/layer, crisp model skeleton & canopy">Primary</button>
+    <button data-t="cathedral" title="Expanded branching: 5 hubs/layer, sub-hubs, double-helix coils & floor risers">Cathedral</button>
+    <button data-t="monolith" title="Maximum grand detail: 7 hubs/layer, 3-tier cascading chandeliers & full lattice">Monolith</button>
+    <button data-t="field" title="Zoomed-out 24-panel grid: every layer L-00 to L-23 spawns its own unique tower on its floor pad">Layer Field</button>
+  </div>
+  <span class="mb-sep"></span>
+  <span class="mb-lbl">Test</span>
+  <button class="run-btn" id="st-test-fwd" title="Run forward-pass signal pulse from floor input tokens up through L0 → L23">▶ Forward Pass</button>
+  <button class="run-btn" id="st-test-stress" title="Sweep pruning stress test τ=0.00 → 0.70 across the live 3D skeleton">▶ Stress Sweep</button>
+  <button class="run-btn" id="st-test-cmp" title="Compare second task bundle directly on the 3D Strands tower">⇄ Task Contrast</button>
+  <button class="xbtn" id="close-strands-bar" title="Hide Strands bar">×</button>
+</div>
+
+<!-- View 1 Split-Chamber Hairline Labels -->
+<div id="split-labels">
+  <div id="split-divider"></div>
+  <div class="split-tag" id="split-left">UNUSED / BALLAST</div>
+  <div class="split-tag" id="split-right">ACTIVE CIRCUIT</div>
+</div>
+
+<!-- View 3 Strands Left Vertical Ribbon -->
+<div id="st-ribbon">
+  <div id="st-bar-col"></div>
+  <div id="st-vert-title">[ <span id="st-vert-name">model</span> ]</div>
+</div>
+
+<div id="msg">Loading model telemetry…</div>
+
+<!-- Left Pro-Tool Inspector Drawer (every sub-section individually collapsible + panel closable) -->
+<div id="controls" class="panel">
+  <div class="p-head">
+    <h2>Parameters</h2>
+    <button class="xbtn" id="close-controls" title="Close Controls panel">×</button>
+  </div>
+
+  <details class="sec" open>
+    <summary>Record &amp; Data</summary>
+    <div class="sec-body">
+      <label class="sl">Task<select id="task"></select></label>
+      <label class="sl">Compare<select id="cmp"><option value="">none</option></select></label>
+      <div id="cmplegend"></div>
+      <label class="sl">View<select id="view">
+        <option value="0">01 dissect</option>
+        <option value="1">02 layer sheets</option>
+        <option value="2">03 strands</option>
+        <option value="3">04 jepa lab</option>
+        <option value="4">05 anatomy</option>
+      </select></label>
+      <div id="color-legend"></div>
+    </div>
+  </details>
+
+  <details class="sec" open>
+    <summary>Importance Metric</summary>
+    <div class="sec-body">
+      <div class="seg" id="metric"><button data-v="wanda">Wanda</button><button data-v="mag">Magnitude</button><button data-v="grad">Taylor</button></div>
+    </div>
+  </details>
+
+  <details class="sec" open>
+    <summary>Threshold &amp; Safety</summary>
+    <div class="sec-body">
+      <div class="seg" id="mode"><button data-v="layer_rank">Layer rank</button><button data-v="global_score">Global</button></div>
+      <div id="globnote" class="note" style="display:none">Diagnostic only: uniform HF configs equalise per-layer widths at prune time.</div>
+      <label class="sl" style="margin-top:6px" title="Minimum fraction of channels protected per layer">Safe floor<input type="range" id="floor" min="0" max="0.6" step="0.01" value="0.2"></label>
+      <div id="attn-row" style="display:none;margin-top:4px">
+        <label class="chk"><input type="checkbox" id="attn-unlock">Separate attention cut</label>
+        <label class="sl" id="attn-sl" style="display:none">Attn thr<input type="range" id="tau-attn" min="0" max="1" step="0.01" value="0"></label>
+        <div id="attnnote" class="note" style="color:var(--dim)"></div>
+      </div>
+    </div>
+  </details>
+
+  <details class="sec" open data-views="0,1,2,3">
+    <summary>Field &amp; Motion</summary>
+    <div class="sec-body">
+      <label class="chk" data-views="0"><input type="checkbox" id="cohesion" checked>Layer cohesion</label>
+      <label class="chk" data-views="0,1,3"><input type="checkbox" id="filaments" checked>Co-activation links</label>
+      <label class="chk" data-views="0,1,2,3"><input type="checkbox" id="spin" checked>Slow orbit</label>
+      <label class="chk" data-views="0,1,2,3"><input type="checkbox" id="pause">Pause sim (Space)</label>
+      <label class="chk" id="ovrow" style="display:none"><input type="checkbox" id="overlay">Before / after overlay</label>
+      <label class="chk" id="ovratiorow" style="display:none"><input type="checkbox" id="ov-ratio">Colour by score ratio</label>
+      <div id="legend"><span style="background:#26ff8c;margin-left:0"></span><em id="leg-up" style="font-style:normal">rank up</em><span style="background:#ff2680"></span><em id="leg-dn" style="font-style:normal">rank down</em><span style="background:#8c9ecc"></span>same</div>
+    </div>
+  </details>
+
+  <!-- Strictly context-aware Look controls: ONLY options that genuinely alter the active view appear -->
+  <details class="sec" open data-views="0,1,2,3">
+    <summary id="look-hdr">Look</summary>
+    <div class="sec-body">
+      <label class="sl" data-views="0,1">Softness<input type="range" id="soft" min="0.005" max="0.15" step="0.005" value="0.025"></label>
+      <label class="sl" data-views="0">Depth<input type="range" id="depth" min="0" max="1" step="0.01" value="0.34"></label>
+      <label class="sl" data-views="0,1,3">Form<select id="shape"></select></label>
+      <label class="sl" data-views="0,1,2,3" id="size-lbl">Size<input type="range" id="psize" min="0.5" max="2.2" step="0.05" value="1"></label>
+      <label class="sl" data-views="1">Spread<input type="range" id="expand" min="0" max="1" step="0.01" value="0"></label>
+      <label class="sl" data-views="0">Grain<input type="range" id="grain" min="0" max="0.06" step="0.002" value="0.016"></label>
+      <label class="sl" data-views="0" title="Auto-flushes while orbiting so light never smears">Trails<input type="range" id="trails" min="0" max="0.72" step="0.01" value="0"></label>
+      <label class="sl" data-views="2" title="Visibility of the 3D structural layer skeleton & ribs">Skeleton<input type="range" id="skel" min="0" max="1" step="0.02" value="0.65"></label>
+      <label class="sl" data-views="2">Sample<select id="spick"><option value="spread">spread (strong→weak)</option><option value="top">top hubs only</option></select></label>
+      <label class="chk" data-views="2"><input type="checkbox" id="skey-chk" checked>Anatomy key (K)</label>
+      <label class="sl" data-views="0,1,2,3">Glow<input type="range" id="glow" min="0" max="1.6" step="0.05" value="0.48"></label>
+      <label class="sl" data-views="0,1,2,3">Optics<input type="range" id="chroma" min="0" max="1.8" step="0.05" value="0.75"></label>
+    </div>
+  </details>
+
+  <button class="act" id="snap">Snap to target</button>
+  <button class="act main" id="export">Export keep_mask.json</button>
+</div>
+
+<!-- Right-Side Node Telemetry Inspector -->
+<div id="inspect" class="panel"></div>
+
+<!-- View 3 Strands Anatomy Key (closable & auto-stacks cleanly under #inspect) -->
+<div id="skey" class="panel">
+  <div class="p-head">
+    <h2>Strands Key</h2>
+    <button class="xbtn" id="close-skey" title="Hide Key (K)">×</button>
+  </div>
+  <p>Each elevation is one transformer layer (L0 base → top). Opaque-core 3D cubes cleanly occlude cables behind them.</p>
+  <div class="k"><svg viewBox="0 0 30 16"><g fill="#000" stroke="#eef4ff" stroke-width="1.2"><rect x="2" y="5" width="8" height="8"/><rect x="6" y="1" width="8" height="8"/><path d="M2 5l4-4M10 5l4-4M2 13l4-4M10 13l4-4"/></g><g fill="#000" stroke="#baff24" stroke-width="1.2"><rect x="18" y="6" width="7" height="7"/><rect x="21" y="3" width="7" height="7"/><path d="M18 6l3-3M25 6l3-3M25 13l3-3"/></g></svg><div>3D Weight Cubes <span>White = hub fan-out; chartreuse = floor mini-towers.</span></div></div>
+  <div class="k"><svg viewBox="0 0 30 16"><rect x="9" y="1" width="12" height="14" fill="#000" stroke="#2f7dff" stroke-width="2"/><rect x="11.5" y="7" width="7" height="5" fill="#2f7dff"/></svg><div>Blue Projection Hub <span>Co-activation hub; fill tracks kept share.</span></div></div>
+  <div class="k"><svg viewBox="0 0 30 16"><path d="M6 0V16" stroke="#ffe600" stroke-width="1.6"/><path d="M9 0V16" stroke="#ff6a00" stroke-width="1.6"/><path d="M12 0V16" stroke="#ff2818" stroke-width="1.6"/><path d="M15 0V16" stroke="#2064ff" stroke-width="1.6"/><path d="M15 9 Q21 9 25 6" fill="none" stroke="#ff7a18" stroke-width="1.4"/></svg><div>4-Strand Spine <span>Residual stream + attention coils &amp; spurs.</span></div></div>
+  <div class="k"><svg viewBox="0 0 30 16"><path d="M2 14 C10 2 20 2 28 14" fill="none" stroke="#ff3814" stroke-width="1.6"/></svg><div>Crimson Chandeliers <span>Hub-to-cube projection cables.</span></div></div>
+  <div class="k"><svg viewBox="0 0 30 16"><path d="M2 13 Q14 0 24 7 L24 15" fill="none" stroke="#baff24" stroke-width="1.4"/><path d="M4 15 Q16 4 28 12" fill="none" stroke="#34b8ff" stroke-width="1.4"/></svg><div>Canopy &amp; Skeleton <span>Layer lattice + co-activation floor drops.</span></div></div>
+  <hr>
+  <div id="skey-now"></div>
+</div>
+
+<!-- View 4: CleanJepa Latent Geometry & Small-Card Pruning Panel -->
+<aside id="jepa-panel" class="panel">
+  <div class="p-head">
+    <h2>CleanJepa &amp; Small-Card Lab</h2>
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="https://github.com/HappyFox001/CleanJepa" target="_blank" rel="noreferrer" style="color:var(--led-ice);font-size:9.5px;text-decoration:none">Repo ↗</a>
+      <button class="xbtn" id="close-jepa" title="Hide JEPA panel">×</button>
+    </div>
+  </div>
+  <p class="jp-sub">Tracks <b>representation collapse</b> (Roy-Vetterli effective rank, isotropy &amp; latent drift from <code>cleanjepa.evaluation</code>) as you prune, paired with <b>8–24 GB VRAM</b> small-card budgets.</p>
+  <div class="kpi-grid" id="jp-kpis"></div>
+  <div class="sec-title"><span>Spectral Eigenvalues (24 Modes)</span><span id="jp-spec-note">active subspace</span></div>
+  <div id="jp-spectrum"></div>
+  <div class="sec-title"><span>Small-Card Hardware Planner</span><span id="jp-vram-save"></span></div>
+  <div class="jp-cfg">
+    <label>Precision<select id="jp-quant"><option value="bf16">BF16 / FP16</option><option value="int8">INT8</option><option value="int4" selected>INT4 (4-bit)</option></select></label>
+    <label>Context<select id="jp-ctx"><option value="2048">2K tok</option><option value="4096" selected>4K tok</option><option value="8192">8K tok</option></select></label>
+    <label>Model Scale<select id="jp-scale"><option value="0" selected>Loaded model</option><option value="3">Scale → 3B</option><option value="7">Scale → 7B</option><option value="14">Scale → 14B</option></select></label>
+  </div>
+  <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="jp-ckpt" checked>Activation checkpointing + LoRA/Muon recovery</label>
+  <div class="card-list" id="jp-cards"></div>
+  <div class="sec-title"><span>CleanJepa Health &amp; CLI Recipe</span><span id="jp-ext-badge">bundle-derived</span></div>
+  <div class="jp-cmd" id="jp-cmd"></div>
+  <div class="jp-actions">
+    <button class="act" id="jp-copy">Copy CLI</button>
+    <button class="act" id="jp-load">Load eval_health.json</button>
+    <input type="file" id="jp-file" accept=".json">
+  </div>
+</aside>
+
+<!-- View 5: Data x Model Anatomy Workbench -->
+<section id="anatomy-stage">
+  <div class="an-wrap">
+    <div class="an-grid-top">
+      <div class="an-card">
+        <div class="an-card-hdr">
+          <h3>What Goes Into This Model</h3>
+          <span id="an-model-meta"></span>
+        </div>
+        <p class="an-explain">A transformer splits parameters into <b>fixed embeddings/norms</b>, compact <b>Attention KV heads</b> (token routing), and wide <b>MLP blocks</b> (pattern storage). Pruning sheds redundant MLP channels while protecting KV heads.</p>
+        <div class="param-stack" id="an-param-bar"></div>
+        <div class="an-pill-row" id="an-param-pills"></div>
+      </div>
+      <div class="an-card">
+        <div class="an-card-hdr">
+          <h3>Loaded Calibration Data</h3>
+          <span id="an-task-badge"></span>
+        </div>
+        <p class="an-explain">Real domain sequences pass through the weights so every particle reflects measured activation and loss sensitivity — never guesswork.</p>
+        <div class="an-pill-row" id="an-data-pills"></div>
+      </div>
+      <div class="an-card">
+        <div class="an-card-hdr">
+          <h3>Live Pruning Impact</h3>
+          <span id="an-impact-badge"></span>
+        </div>
+        <p class="an-explain">Scrub the vernier threshold below (or press ↑ / ↓) to watch parameters shed, inter-layer bridges thin, and small-card VRAM drop.</p>
+        <div class="an-pill-row" id="an-impact-pills"></div>
+      </div>
+    </div>
+
+    <div class="an-card">
+      <div class="an-card-hdr">
+        <h3>Transformer Layer Signal Flow &amp; Co-Activation Bridges (L0 → L<span id="an-lmax">23</span>)</h3>
+        <span>Click any layer column to inspect MLP channels, Attention heads &amp; score distribution</span>
+      </div>
+      <div class="an-svg-box">
+        <svg id="an-flow-svg" viewBox="0 0 1200 256" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+    </div>
+
+    <div class="an-grid-bot">
+      <div class="an-card">
+        <div class="an-card-hdr">
+          <h3>How Loaded Data Reshapes Weight Importance</h3>
+          <select id="an-cmp-metric" style="width:auto;padding:2px 6px">
+            <option value="wanda">Magnitude |W| vs Wanda |W|·|X|</option>
+            <option value="grad">Magnitude |W| vs Taylor |g·h|</option>
+          </select>
+        </div>
+        <p class="an-explain" id="an-scatter-note">Each point is a real channel group. Points far from the diagonal show where weight size alone disagrees with real data activation.</p>
+        <svg id="an-scatter-svg" viewBox="0 0 560 224" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="an-card">
+        <div class="an-card-hdr">
+          <h3 id="an-lay-title">Layer L0 Anatomy</h3>
+          <span id="an-lay-status"></span>
+        </div>
+        <div class="an-layer-detail" id="an-lay-kpis"></div>
+        <div class="sec-title" style="margin-top:4px"><span>Score Distribution (0.0 → 1.0)</span><span id="an-lay-thr"></span></div>
+        <div class="an-hist" id="an-lay-hist"></div>
+        <p class="an-explain" id="an-lay-desc" style="margin-bottom:6px"></p>
+        <div class="an-jump-row">
+          <button class="act" data-jump="0">Inspect in Dissect</button>
+          <button class="act" data-jump="1">Inspect in Sheets</button>
+          <button class="act" data-jump="2">Inspect in Strands</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="edge" title="Threshold"><i></i><span></span></div>
+<div id="hint">1–5 views · Tab/H Zen mode · X dissect · Space pause · ↑/↓ threshold · click any node to trace</div>
+
+<!-- Tactile Vernier-Caliper / DAW Bottom Scrubber Dock -->
+<div id="scrub" class="panel">
+  <div id="stats">
+    <div class="stat-group">
+      <div class="big"><span id="kept">0</span><small>kept</small></div>
+      <div class="big cut"><span id="red">0.0%</span><small>cut</small></div>
+      <div class="big vram-stat"><span id="vram-now">0.0 GB</span><small>int4</small></div>
+      <div class="big"><span id="tauv">0.000</span><small>τ</small></div>
+    </div>
+    <button class="xbtn" id="close-scrub" title="Hide Scrubber">×</button>
+  </div>
+  <div id="stripnote"><span>Per-layer retention (L0 → final)</span><span id="floornote"></span></div>
+  <div id="strip-wrap">
+    <div id="strip"></div>
+    <div id="playhead"></div>
+  </div>
+  <div class="vernier-wrap">
+    <div class="vernier-ticks"></div>
+    <div id="handle-badge">τ 0.000</div>
+    <input type="range" id="tau" min="0" max="1" step="0.001" value="0">
+  </div>
+  <div id="ends"><span>0.00 · dense</span><span>0.25</span><span>0.50 · prune ballast</span><span>0.75</span><span>1.00 · floor</span></div>
+</div>
+
+<script src="core.js"></script>
+<script src="analytics.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

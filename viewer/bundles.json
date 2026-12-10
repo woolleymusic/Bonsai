@@ -1,0 +1,20 @@
+[
+  {
+    "file": "viewer_bundle.json",
+    "task": "code_python",
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "particles": 29232,
+    "metrics": ["wanda", "mag", "grad"],
+    "overlay": true,
+    "modified": 1796160300
+  },
+  {
+    "file": "viewer_bundle_prose.json",
+    "task": "prose_english",
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "particles": 29232,
+    "metrics": ["wanda", "mag", "grad"],
+    "overlay": false,
+    "modified": 1796145120
+  }
+]

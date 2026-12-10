@@ -1,0 +1,14 @@
+# Run artifacts, checkpoints and extra generated bundles
+runs/
+viewer/task_*.json
+
+# Internal working notes
+AUDIT-FABLE-*.md
+REVIEW-BRIEF.md
+
+# Python / OS clutter
+__pycache__/
+*.py[cod]
+*.egg-info/
+.DS_Store
+.pytest_cache/

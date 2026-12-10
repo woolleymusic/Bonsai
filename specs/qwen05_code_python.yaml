@@ -1,0 +1,32 @@
+# Stand-in calibration set for the first real-model run. Swap calibration.path
+# (and model_id) to aim the whole loop at another domain. No code changes.
+task_name: "code_python"
+model_id: "Qwen/Qwen2.5-0.5B-Instruct"
+device: "auto"
+dtype: "float32"
+
+calibration:
+  path: "../calib/code_python.jsonl"
+  format: "plain_text"
+  max_samples: 64
+  max_seq_len: 384
+  seed: 42
+
+scoring:
+  metric: "wanda"
+  with_grads: true
+  granularity: "mlp_and_attn"
+  max_particles: 32000
+  knn_k: 8
+
+pruning:
+  threshold_mode: "layer_rank"
+  min_keep_per_layer: 0.20
+  target_sparsity: 0.30
+
+recovery:
+  enabled: true
+  method: "lora"
+  steps: 200
+  lr: 2.0e-4
+  lora_r: 16
